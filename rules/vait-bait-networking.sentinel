@@ -1,0 +1,61 @@
+# Policy: vait-bait-networking.sentinel
+# Request: Implement VAIT and BAIT Compliant Sentinel Policies
+# Purpose: Enforce network security by restricting public access (SSH/RDP) and ensuring NSGs are used.
+
+import "tfplan/v2" as tfplan
+
+# --------------------------------------------------------
+# Rule 1: NSG Security Rules must not allow 0.0.0.0/0 for critical ports (22, 3389)
+# --------------------------------------------------------
+nsg_security_rules = filter tfplan.resource_changes as _, rc {
+    rc.type is "azurerm_network_security_rule" and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+forbidden_ports = ["22", "3389"]
+forbidden_cidr = "0.0.0.0/0"
+forbidden_access = "Allow"
+forbidden_direction = "Inbound"
+
+nsg_violations = filter nsg_security_rules as address, rc {
+    rc.change.after.access is forbidden_access and
+    rc.change.after.direction is forbidden_direction and
+    (rc.change.after.source_address_prefix is forbidden_cidr or rc.change.after.source_address_prefix is "*") and
+    (rc.change.after.destination_port_range in forbidden_ports)
+}
+
+# --------------------------------------------------------
+# Rule 2: PaaS Services (SQL, Storage) must disable public network access if applicable
+# --------------------------------------------------------
+# Check Storage Accounts
+storage_accounts = filter tfplan.resource_changes as _, rc {
+    rc.type is "azurerm_storage_account" and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+storage_public_access_violations = filter storage_accounts as address, rc {
+    rc.change.after.public_network_access_enabled is true
+}
+
+# Check SQL Servers
+sql_servers = filter tfplan.resource_changes as _, rc {
+    rc.type is "azurerm_mssql_server" and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+sql_public_access_violations = filter sql_servers as address, rc {
+    rc.change.after.public_network_access_enabled is true
+}
+
+# --------------------------------------------------------
+# Aggregation
+# --------------------------------------------------------
+
+main = rule {
+    length(nsg_violations) is 0 and
+    length(storage_public_access_violations) is 0 and
+    length(sql_public_access_violations) is 0
+}

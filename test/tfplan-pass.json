@@ -1,0 +1,105 @@
+{
+   "resource_changes": [
+      {
+         "type": "azurerm_storage_account",
+         "name": "compliant_storage",
+         "mode": "managed",
+         "change": {
+            "actions": [
+               "create"
+            ],
+            "after": {
+               "location": "germanywestcentral",
+               "enable_https_traffic_only": true,
+               "min_tls_version": "TLS1_2",
+               "public_network_access_enabled": false,
+               "tags": {
+                  "Owner": "SecOps",
+                  "Environment": "Production",
+                  "Confidentiality": "High"
+               }
+            }
+         }
+      },
+      {
+         "type": "azurerm_key_vault",
+         "name": "compliant_kv",
+         "mode": "managed",
+         "change": {
+            "actions": [
+               "create"
+            ],
+            "after": {
+               "location": "germanywestcentral",
+               "soft_delete_retention_days": 14,
+               "purge_protection_enabled": true,
+               "tags": {
+                  "Owner": "SecOps",
+                  "Environment": "Production",
+                  "Confidentiality": "High"
+               }
+            }
+         }
+      },
+      {
+         "type": "azurerm_monitor_diagnostic_setting",
+         "name": "kv_diag",
+         "mode": "managed",
+         "change": {
+            "actions": [
+               "create"
+            ],
+            "after": {
+               "target_resource_id": "mock_kv_id",
+               "log": [
+                  {
+                     "category": "AuditEvent",
+                     "enabled": true,
+                     "retention_policy": {
+                        "enabled": true,
+                        "days": 365
+                     }
+                  }
+               ]
+            }
+         }
+      },
+      {
+         "type": "azurerm_virtual_machine_extension",
+         "name": "antimalware",
+         "mode": "managed",
+         "change": {
+            "actions": [
+               "create"
+            ],
+            "after": {
+               "publisher": "Microsoft.Azure.Security",
+               "type": "IaaSAntimalware"
+            }
+         }
+      },
+      {
+         "type": "azurerm_application_gateway",
+         "name": "compliant_appgw",
+         "mode": "managed",
+         "change": {
+            "actions": [
+               "create"
+            ],
+            "after": {
+               "sku": {
+                  "tier": "WAF_v2"
+               },
+               "waf_configuration": {
+                  "enabled": true
+               },
+               "tags": {
+                  "Owner": "SecOps",
+                  "Environment": "Production",
+                  "Confidentiality": "High"
+               }
+            }
+         }
+      }
+   ]
+}

@@ -1,0 +1,50 @@
+# Policy: iso-27001-tagging.sentinel
+# Request: Implement ISO 27001 Policies
+# Purpose: Enforce Asset Management via mandatory tagging (A.8).
+
+import "tfplan/v2" as tfplan
+
+# Mandatory tags
+mandatory_tags = [
+    "Owner",
+    "Environment",
+    "Confidentiality",
+]
+
+# Get all resources that support tags
+all_resources = filter tfplan.resource_changes as _, rc {
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update") and
+    (rc.type not contains "random" and rc.type not contains "null") # Exclude non-cloud resources
+}
+
+# Variable to track violations
+tag_violations = {}
+
+for all_resources as address, rc {
+    # Check if the resource type typically supports tags (simplified check: if it has a 'tags' attribute or logic implies it)
+    # Most Azure resources have tags. We check if 'tags' is in the plan or if it should be.
+    # Sentinel handles missing attributes gracefully in some contexts, but let's be specific.
+    
+    # We only check resources that *can* have tags. 
+    # If 'tags' is null, it's a violation.
+    tags = rc.change.after.tags else null
+    
+    if tags is null {
+        tag_violations[address] = "No tags defined."
+    } else {
+        missing_tags = []
+        for mandatory_tags as mt {
+            if mt not in keys(tags) {
+                append(missing_tags, mt)
+            }
+        }
+        if length(missing_tags) > 0 {
+            tag_violations[address] = "Missing mandatory tags: " + string(missing_tags)
+        }
+    }
+}
+
+main = rule {
+    length(tag_violations) is 0
+}

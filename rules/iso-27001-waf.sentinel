@@ -1,0 +1,26 @@
+# Policy: iso-27001-waf.sentinel
+# Request: Implement ISO 27001 Policies
+# Purpose: Enforce Web Application Firewall (WAF) to protect web applications (A.14).
+
+import "tfplan/v2" as tfplan
+
+# Get Application Gateways
+app_gateways = filter tfplan.resource_changes as _, rc {
+    rc.type is "azurerm_application_gateway" and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+# Check for WAF Tier and Configuration
+waf_violations = filter app_gateways as address, rc {
+    # Check if SKU tier is WAF_v2 (preferred) or WAF
+    (rc.change.after.sku.tier not contains "WAF") or
+    # Check if WAF configuration is missing entirely (sentinel logic: if waf_configuration is null/undefined)
+    (rc.change.after.waf_configuration is null) or 
+    # Check if WAF is disabled
+    (rc.change.after.waf_configuration.enabled is false)
+}
+
+main = rule {
+    length(waf_violations) is 0
+}

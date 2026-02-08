@@ -1,0 +1,45 @@
+# Policy: vait-bait-data-residency.sentinel
+# Request: Implement VAIT and BAIT Compliant Sentinel Policies
+# Purpose: Enforce data residency by restricting resource locations to Germany.
+
+import "tfplan/v2" as tfplan
+
+# Allowed regions for VAIT/BAIT compliance (Germany only)
+allowed_locations = [
+    "germanywestcentral",
+    "germanynorth",
+]
+
+# Get all Azure resources from the plan
+all_resources = filter tfplan.resource_changes as _, rc {
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+# Variable to track violations
+violating_resources = {}
+
+# Check each resource for location compliance
+for all_resources as address, rc {
+    # Skip resources that don't have a location attribute (e.g., random_id)
+    if (rc.change.after contains "location") {
+        location = rc.change.after.location
+        
+        if location not in allowed_locations {
+            violating_resources[address] = location
+        }
+    }
+}
+
+# Print violation messages
+if length(violating_resources) > 0 {
+    print("VAIT/BAIT Violation: The following resources are not deployed in allowed German regions (germanywestcentral, germanynorth):")
+    for violating_resources as address, loc {
+        print(address + " is in " + loc)
+    }
+}
+
+# Main rule
+main = rule {
+    length(violating_resources) is 0
+}

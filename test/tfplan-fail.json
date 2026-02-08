@@ -1,0 +1,101 @@
+{
+    "resource_changes": [
+        {
+            "type": "azurerm_storage_account",
+            "name": "non_compliant_storage",
+            "mode": "managed",
+            "change": {
+                "actions": [
+                    "create"
+                ],
+                "after": {
+                    "location": "eastus",
+                    "enable_https_traffic_only": false,
+                    "min_tls_version": "TLS1_0",
+                    "public_network_access_enabled": true,
+                    "tags": null
+                }
+            }
+        },
+        {
+            "type": "azurerm_key_vault",
+            "name": "non_compliant_kv",
+            "mode": "managed",
+            "change": {
+                "actions": [
+                    "create"
+                ],
+                "after": {
+                    "location": "eastus",
+                    "soft_delete_retention_days": null,
+                    "purge_protection_enabled": false,
+                    "tags": {
+                        "Owner": "Someone"
+                 # Missing Environment and Confidentiality
+                    }
+                }
+            }
+        },
+        {
+            "type": "azurerm_monitor_diagnostic_setting",
+            "name": "kv_diag",
+            "mode": "managed",
+            "change": {
+                "actions": [
+                    "create"
+                ],
+                "after": {
+                    "target_resource_id": "mock_kv_id",
+                    "log": [
+                        {
+                            "category": "AuditEvent",
+                            "enabled": true,
+                            "retention_policy": {
+                                "enabled": true,
+                                "days": 30
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "type": "azurerm_virtual_machine",
+            "name": "vm_no_malware",
+            "mode": "managed",
+            "change": {
+                "actions": [
+                    "create"
+                ],
+                "after": {
+                    "tags": {
+                        "Owner": "SecOps",
+                        "Environment": "Production",
+                        "Confidentiality": "High"
+                    }
+                }
+            }
+        },
+        {
+            "type": "azurerm_application_gateway",
+            "name": "non_compliant_appgw",
+            "mode": "managed",
+            "change": {
+                "actions": [
+                    "create"
+                ],
+                "after": {
+                    "sku": {
+                        "tier": "Standard_v2"
+                    },
+                    "waf_configuration": null,
+                    "tags": {
+                        "Owner": "SecOps",
+                        "Environment": "Production",
+                        "Confidentiality": "High"
+                    }
+                }
+            }
+        }
+    ]
+}

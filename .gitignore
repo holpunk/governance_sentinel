@@ -1,0 +1,19 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.backup
+*.tfvars
+tfplan
+
+# Sentinel
+.sentinel/
+
+# Logs
+*.log
+crash.log
+
+# System
+.DS_Store
+
+# Keep mock data
+!test/*.json

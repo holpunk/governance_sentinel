@@ -1,0 +1,40 @@
+# Policy: vait-bait-backup.sentinel
+# Request: Implement VAIT and BAIT Compliant Sentinel Policies
+# Purpose: Enforce backup and recovery mechanisms (specifically Soft Delete).
+
+import "tfplan/v2" as tfplan
+
+# --------------------------------------------------------
+# Rule 1: Key Vaults must have Soft Delete and Purge Protection enabled
+# --------------------------------------------------------
+key_vaults = filter tfplan.resource_changes as _, rc {
+    rc.type is "azurerm_key_vault" and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+kv_violations = filter key_vaults as address, rc {
+    (rc.change.after.soft_delete_retention_days is null or rc.change.after.soft_delete_retention_days < 7) or
+    (rc.change.after.purge_protection_enabled is false)
+}
+
+# --------------------------------------------------------
+# Rule 2: Recovery Services Vaults (Backup)
+# --------------------------------------------------------
+# Ensure Recovery Services Vaults are immutable or have soft delete (default on Azure now, but good to check specifics if configurable)
+# For now, we focus on Key Vault and Storage safety as primary backup/recovery primitives in Terraform validation.
+
+# --------------------------------------------------------
+# Aggregation
+# --------------------------------------------------------
+
+if length(kv_violations) > 0 {
+    print("VAIT/BAIT Violation: Key Vaults must have Soft Delete (>=7 days) and Purge Protection enabled.")
+    for kv_violations as address, rc {
+        print(address)
+    }
+}
+
+main = rule {
+    length(kv_violations) is 0
+}
