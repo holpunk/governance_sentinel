@@ -1,0 +1,79 @@
+# GitLab CI/CD Pipeline for AWS Infrastructure & Sentinel Policy Validation
+# This pipeline demonstrates an end-to-end Terraform deployment governed by Sentinel.
+
+stages:
+  - init
+  - plan
+  - policy-check
+  - apply
+
+variables:
+  # Define the tools versions
+  SENTINEL_VERSION: "0.26.1"
+  TERRAFORM_VERSION: "1.5.7"
+  # This directory contains the infrastructure code
+  TF_ROOT: "aws-demo"
+
+# ---------------------------------------------------------------------------
+# Setup Anchor: Downloads and installs Terraform and Sentinel
+# ---------------------------------------------------------------------------
+.install_tools: &install_tools
+  - apt-get update && apt-get install -y unzip wget curl jq
+  # Install Terraform
+  - wget "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip"
+  - unzip terraform_${TERRAFORM_VERSION}_linux_amd64.zip
+  - mv terraform /usr/local/bin/
+  # Install Sentinel
+  - wget "https://releases.hashicorp.com/sentinel/${SENTINEL_VERSION}/sentinel_${SENTINEL_VERSION}_linux_amd64.zip"
+  - unzip sentinel_${SENTINEL_VERSION}_linux_amd64.zip
+  - mv sentinel /usr/local/bin/
+
+# ---------------------------------------------------------------------------
+# Stage: Init
+# ---------------------------------------------------------------------------
+tf-init:
+  stage: init
+  image: ubuntu:latest
+  before_script:
+    - *install_tools
+  script:
+    - cd ${TF_ROOT}
+    - terraform init
+  artifacts:
+    paths:
+      - ${TF_ROOT}/.terraform/
+      - ${TF_ROOT}/.terraform.lock.hcl
+    expire_in: 1 hour
+
+# ---------------------------------------------------------------------------
+# Stage: Policy Check (Sentinel)
+# Purpose: Enforces the BaFin/Governance policies against the planned AWS resources.
+# ---------------------------------------------------------------------------
+sentinel-enforce:
+  stage: policy-check
+  image: ubuntu:latest
+  before_script:
+    - *install_tools
+  script:
+    - echo "Validating infrastructure against Sentinel Governance Policies..."
+    # Format check (Fail fast if policies are malformed)
+    - sentinel fmt -check rules/*.sentinel sentinel.hcl
+    
+    # In a real pipeline, Sentinel needs a mock data file or you use TFE/TFC directly.
+    # To run local Sentinel CLI against a raw Terraform plan JSON, we must format it 
+    # as a mock payload or use the experimental terraform provider for Sentinel if applicable.
+    # We will simulate the apply by passing the plan using a generated config.
+    
+    # Generate a temporary sentinel.json config to map the tfplan mock
+    - |
+      cat << EOF > test-config.json
+      {
+        "mock": {
+          "tfplan/v2": "${TF_ROOT}/tfplan.json"
+        }
+      }
+      EOF
+    
+    # Run the Sentinel apply to enforce rules (will fail if resources are outside eu-central-1)
+    - sentinel apply -config test-config.json sentinel.hcl
+

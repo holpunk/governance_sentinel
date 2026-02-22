@@ -63,3 +63,8 @@ policy "vait-bait-secrets" {
     source = "./rules/vait-bait-secrets.sentinel"
     enforcement_level = "hard-mandatory"
 }
+
+policy "aws-restrict-region" {
+    source = "./rules/aws-restrict-region.sentinel"
+    enforcement_level = "hard-mandatory"
+}
