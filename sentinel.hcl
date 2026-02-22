@@ -48,3 +48,18 @@ policy "iso-27001-retention" {
     source = "./rules/iso-27001-retention.sentinel"
     enforcement_level = "advisory"
 }
+
+policy "vait-bait-iam" {
+    source = "./rules/vait-bait-iam.sentinel"
+    enforcement_level = "hard-mandatory"
+}
+
+policy "vait-bait-ha-dr" {
+    source = "./rules/vait-bait-ha-dr.sentinel"
+    enforcement_level = "hard-mandatory"
+}
+
+policy "vait-bait-secrets" {
+    source = "./rules/vait-bait-secrets.sentinel"
+    enforcement_level = "hard-mandatory"
+}

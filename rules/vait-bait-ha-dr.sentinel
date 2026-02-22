@@ -1,0 +1,62 @@
+# Policy: vait-bait-ha-dr.sentinel
+# Request: Implement VAIT and BAIT Compliant Sentinel Policies
+# Purpose: Enforce High Availability / Disaster Recovery by requiring VMs to be in an Availability Zone or Availability Set.
+
+import "tfplan/v2" as tfplan
+
+# --------------------------------------------------------
+# Rule: Virtual Machines must be highly available
+# --------------------------------------------------------
+
+# Define VM resource types
+vm_types = [
+    "azurerm_linux_virtual_machine",
+    "azurerm_windows_virtual_machine",
+    "azurerm_virtual_machine" # Legacy but potentially still used
+]
+
+# Find all Virtual Machines being created or updated
+virtual_machines = filter tfplan.resource_changes as _, rc {
+    rc.type in vm_types and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+violating_vms = {}
+
+for virtual_machines as address, rc {
+    has_zone = false
+    has_availability_set = false
+
+    if rc.change.after contains "zone" and rc.change.after.zone is not null {
+        # 'zone' can sometimes be formatted as strictly just the string ID in the new providers.
+        if length(rc.change.after.zone) > 0 {
+            has_zone = true
+        }
+    }
+
+    if rc.change.after contains "availability_set_id" and rc.change.after.availability_set_id is not null {
+        has_availability_set = true
+    }
+
+    # If neither an Availability Zone nor an Availability Set is defined, it violates HA/DR rules
+    if not (has_zone or has_availability_set) {
+        violating_vms[address] = "Virtual Machine is not configured with an Availability Zone or Availability Set."
+    }
+}
+
+# --------------------------------------------------------
+# Aggregation
+# --------------------------------------------------------
+
+if length(violating_vms) > 0 {
+    print("VAIT/BAIT HA/DR Violation: IT Systems must be designed for resilience and high availability.")
+    print("The following Virtual Machines lack an Availability Zone or Availability Set configuration:")
+    for violating_vms as address, message {
+        print(address + " -> " + message)
+    }
+}
+
+main = rule {
+    length(violating_vms) is 0
+}

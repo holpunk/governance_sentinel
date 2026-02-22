@@ -1,0 +1,63 @@
+# Policy: vait-bait-iam.sentinel
+# Request: Implement VAIT and BAIT Compliant Sentinel Policies
+# Purpose: Enforce strict Identity and Access Management by preventing wildcard permissions in Custom Roles.
+
+import "tfplan/v2" as tfplan
+
+# --------------------------------------------------------
+# Rule: Prevent Custom Roles with Overly Permissive Actions ("*")
+# --------------------------------------------------------
+
+# Find all Azure Role Definitions being created or updated
+role_definitions = filter tfplan.resource_changes as _, rc {
+    rc.type is "azurerm_role_definition" and
+    rc.mode is "managed" and
+    (rc.change.actions contains "create" or rc.change.actions contains "update")
+}
+
+# Variable to track violating roles and their issues
+violating_roles = {}
+
+# Check permissions for excessive access
+for role_definitions as address, rc {
+    # Check if permissions exist
+    if rc.change.after contains "permissions" and rc.change.after.permissions is not null {
+        for rc.change.after.permissions as _, permission {
+            has_wildcard = false
+            
+            # Check standard actions for wildcards
+            if permission contains "actions" and permission.actions is not null {
+                if "*" in permission.actions {
+                    has_wildcard = true
+                }
+            }
+            
+            # Check data actions for wildcards (used for Key Vault data plane, storage data plane, etc.)
+            if permission contains "data_actions" and permission.data_actions is not null {
+                if "*" in permission.data_actions {
+                    has_wildcard = true
+                }
+            }
+
+            if has_wildcard {
+                violating_roles[address] = "Role contains wildcard ('*') in actions or data_actions."
+            }
+        }
+    }
+}
+
+# --------------------------------------------------------
+# Aggregation
+# --------------------------------------------------------
+
+if length(violating_roles) > 0 {
+    print("VAIT/BAIT IAM Violation: Custom roles must adhere to Least Privilege and Segregation of Duties.")
+    print("The following roles contain excessively permissive wildcard actions:")
+    for violating_roles as address, message {
+        print(address + " -> " + message)
+    }
+}
+
+main = rule {
+    length(violating_roles) is 0
+}
